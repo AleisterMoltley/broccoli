@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Auto Sniper — Solana</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #09090c;
+      --panel: #0e0f14;
+      --card: #12131a;
+      --card-hover: #161822;
+      --line: rgba(255,255,255,.06);
+      --line-2: rgba(255,255,255,.09);
+      --text: #f4f5f8;
+      --muted: #8b8e99;
+      --faint: #5c5f6b;
+      --add: #6d7cff;
+      --add-hover: #7e8cff;
+      --green: #3dd68c;
+      --red: #ff5d6c;
+      --yellow: #f5c14a;
+      --orange: #ff7a1a;
+      --blue: #3b82f6;
+      --pink: #e879f9;
+      --purple: #a78bfa;
+      --magenta: #d946ef;
+      --teal: #2dd4bf;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: radial-gradient(1200px 600px at 20% -10%, #161427 0%, transparent 50%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    button, input, select, textarea { font-family: inherit; }
+    a { color: var(--add); }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(9,9,12,.85);
+      backdrop-filter: blur(16px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.02em;
+    }
+    .brand .mark {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #6d7cff, #a78bfa);
+      display: grid; place-items: center;
+    }
+    .brand small { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 4px; }
+    .top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 10px; border-radius: 999px;
+      border: 1px solid var(--line-2); background: #12131a;
+      font-size: 12px; color: var(--muted);
+    }
+    .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); }
+    .pill.live .dot { background: var(--green); }
+    .pill b { color: var(--text); font-weight: 600; }
+    .mono { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 22px;
+      display: grid;
+      grid-template-columns: minmax(0, 640px) minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .wrap { grid-template-columns: 1fr; padding: 14px; } }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 14px;
+    }
+    .panel h2 {
+      font-size: 13px; font-weight: 600; color: var(--muted);
+      letter-spacing: .04em; text-transform: uppercase;
+      padding: 4px 8px 12px;
+    }
+
+    .sniper-list { display: flex; flex-direction: column; gap: 8px; }
+    .sniper-row {
+      display: flex; align-items: center; gap: 14px;
+      background: var(--card);
+      border: 1px solid var(--line-2);
+      border-radius: 16px;
+      padding: 14px 14px 14px 14px;
+      min-height: 76px;
+    }
+    .sniper-row:hover { background: var(--card-hover); }
+    .ico {
+      width: 42px; height: 42px; border-radius: 12px; flex: 0 0 42px;
+      display: grid; place-items: center;
+    }
+    .ico svg { width: 22px; height: 22px; }
+    .ico.orange { background: #2a1608; color: var(--orange); }
+    .ico.blue { background: #0d1b38; color: var(--blue); }
+    .ico.pink { background: #2a1230; color: var(--pink); }
+    .ico.purple { background: #1a1233; color: var(--purple); }
+    .ico.magenta { background: #2a0f2c; color: var(--magenta); }
+    .ico.teal { background: #062624; color: var(--teal); }
+    .meta { flex: 1; min-width: 0; }
+    .meta h3 { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+    .meta p { font-size: 13px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .add {
+      flex: 0 0 auto;
+      background: var(--add); color: #fff; border: 0;
+      border-radius: 12px; height: 38px; padding: 0 16px;
+      font-weight: 650; font-size: 14px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .add:hover { background: var(--add-hover); }
+    .add svg { width: 14px; height: 14px; }
+
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+    @media (max-width: 600px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    .stat {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+    }
+    .stat .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .stat .v { font-size: 18px; font-weight: 700; margin-top: 4px; }
+
+    .feed { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow: auto; }
+    .item {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+      font-size: 12.5px;
+    }
+    .item .row { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); margin-bottom: 4px; }
+    .item .txt { color: var(--text); word-break: break-word; }
+    .tag {
+      font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+      padding: 2px 6px; border-radius: 6px; background: #1b1d28; color: var(--muted);
+    }
+    .tag.ok { color: var(--green); background: rgba(61,214,140,.12); }
+    .tag.fail { color: var(--red); background: rgba(255,93,108,.12); }
+    .tag.skip { color: var(--yellow); background: rgba(245,193,74,.12); }
+    .tag.paper { color: #93c5fd; background: rgba(59,130,246,.12); }
+    .tag.sent { color: #f5c14a; background: rgba(245,193,74,.14); }
+    .tag.quote { color: #93c5fd; background: rgba(59,130,246,.12); }
+
+    .task {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+      margin-bottom: 8px;
+    }
+    .task .grow { flex: 1; min-width: 0; }
+    .task h4 { font-size: 13px; }
+    .task p { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .icon-btn {
+      background: transparent; border: 1px solid var(--line-2); color: var(--muted);
+      border-radius: 8px; height: 32px; padding: 0 10px; cursor: pointer; font-size: 12px;
+    }
+    .icon-btn:hover { color: var(--text); border-color: #3a3d4a; }
+    .icon-btn.danger:hover { color: var(--red); border-color: var(--red); }
+
+    .ghost {
+      background: transparent; color: var(--text); border: 1px solid var(--line-2);
+      border-radius: 12px; height: 38px; padding: 0 14px; cursor: pointer; font-weight: 600; font-size: 13px;
+    }
+    .ghost:hover { background: #161822; }
+
+    .overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.62); z-index: 40;
+      display: none; align-items: flex-start; justify-content: center; padding: 48px 16px 24px;
+      overflow: auto;
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      width: min(560px, 100%);
+      background: #12131a;
+      border: 1px solid var(--line-2);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 30px 80px rgba(0,0,0,.5);
+    }
+    .modal h3 { font-size: 16px; margin-bottom: 4px; }
+    .modal .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
+    input, select, textarea {
+      width: 100%; background: #0c0d12; color: var(--text);
+      border: 1px solid var(--line-2); border-radius: 10px;
+      padding: 10px 12px; font-size: 13px; outline: none;
+    }
+    input:focus, textarea:focus, select:focus { border-color: #6d7cff88; }
+    textarea { min-height: 72px; resize: vertical; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .checks { display: flex; flex-wrap: wrap; gap: 6px; }
+    .checks label {
+      margin: 0; display: flex; align-items: center; gap: 6px;
+      background: #0c0d12; border: 1px solid var(--line); border-radius: 8px;
+      padding: 6px 8px; color: var(--text); font-size: 12px; cursor: pointer;
+    }
+    .checks input { width: auto; }
+    .toggle {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px;
+    }
+    .toggle:last-child { border-bottom: 0; }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .empty { color: var(--faint); font-size: 13px; padding: 12px; }
+
+    .pos { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .pos button { height: 30px; border-radius: 8px; }
+
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .tabs button {
+      background: transparent; border: 0; color: var(--muted); cursor: pointer;
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    }
+    .tabs button.on { background: #1a1c26; color: var(--text); }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div class="mark">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="white" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="white"/></svg>
+      </div>
+      Auto Sniper
+      <small>Solana · 24/7</small>
+    </div>
+    <div class="top-right">
+      <span class="pill" id="modePill"><span class="dot"></span><b id="modeLabel">PAPER</b></span>
+      <span class="pill mono" id="balPill">— SOL</span>
+      <span class="pill" id="watchPill">watching 0</span>
+      <button class="ghost" id="demoBtn">Demo signal</button>
+      <button class="ghost" id="settingsBtn">Settings</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section>
+      <div class="panel">
+        <h2>Add sniper</h2>
+        <div class="sniper-list" id="typeList"></div>
+      </div>
+      <div class="panel" style="margin-top:16px">
+        <h2>Active tasks</h2>
+        <div id="taskList"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="stats" id="stats"></div>
+      <div class="panel">
+        <div class="tabs">
+          <button class="on" data-tab="feed">Live feed</button>
+          <button data-tab="trades">Executions</button>
+          <button data-tab="pos">Positions</button>
+        </div>
+        <div id="feed" class="feed"></div>
+        <div id="trades" class="feed" style="display:none"></div>
+        <div id="pos" class="feed" style="display:none"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="overlay" id="overlay">
+    <form class="modal" id="form">
+      <h3 id="modalTitle">New sniper</h3>
+      <p class="sub" id="modalSub"></p>
+      <input type="hidden" name="type" />
+      <label>Name</label>
+      <input name="name" placeholder="Optional label" />
+      <label>X accounts to watch</label>
+      <input name="accounts" placeholder="@ansem, @elonmusk" required />
+
+      <div data-show="keyword">
+        <label>Keywords (comma separated, case insensitive)</label>
+        <input name="keywords" placeholder="launch, ca, sending" />
+        <label>Match</label>
+        <select name="matchMode">
+          <option value="partial">Partial</option>
+          <option value="exact">Exact word</option>
+        </select>
+      </div>
+      <div data-show="image">
+        <label>Image URL</label>
+        <input name="imageUrl" placeholder="https://pbs.twimg.com/media/..." />
+      </div>
+      <div data-show="interaction">
+        <label>Target user they interact with</label>
+        <input name="targetUser" placeholder="@insider" />
+      </div>
+      <div data-show="post_interaction">
+        <label>Post URL or status id</label>
+        <input name="postUrl" placeholder="https://x.com/user/status/..." />
+      </div>
+      <div data-show="keyword,image,interaction,post_interaction,activity">
+        <label>Fixed mint (optional — skip CA extract)</label>
+        <input name="mint" placeholder="Token mint to buy" />
+      </div>
+
+      <label>Activity types</label>
+      <div class="checks" id="actChecks"></div>
+
+      <div class="grid2">
+        <div>
+          <label>Buy amount (SOL)</label>
+          <input name="buySol" type="number" step="0.001" min="0" />
+        </div>
+        <div>
+          <label>Slippage (bps)</label>
+          <input name="slippageBps" type="number" step="50" min="0" />
+        </div>
+        <div>
+          <label>Priority fee (SOL)</label>
+          <input name="priorityFeeSol" type="number" step="0.0001" min="0" />
+        </div>
+        <div>
+          <label>Jito tip (SOL)</label>
+          <input name="jitoTipSol" type="number" step="0.0001" min="0" />
+        </div>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>Take profit %</label>
+          <input name="tpPct" type="number" step="1" min="0" placeholder="0 = off" />
+        </div>
+        <div>
+          <label>Stop loss %</label>
+          <input name="slPct" type="number" step="1" min="0" placeholder="0 = off" />
+        </div>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>Min liquidity USD</label>
+          <input name="minLiqUsd" type="number" step="1" min="0" />
+        </div>
+        <div>
+          <label>Max market cap USD</label>
+          <input name="maxMcUsd" type="number" step="1" min="0" />
+        </div>
+      </div>
+      <label>Blacklist keywords</label>
+      <input name="blacklistKeywords" placeholder="scam, fake" />
+
+      <div class="toggle"><span>Buy same CA only once</span><input type="checkbox" name="buySameOnce" checked /></div>
+      <div class="toggle"><span>Disable after success</span><input type="checkbox" name="disableAfterSuccess" /></div>
+
+      <div class="actions">
+        <button type="button" class="ghost" id="cancelBtn">Cancel</button>
+        <button type="submit" class="add">Save sniper</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="overlay" id="settingsOverlay">
+    <form class="modal" id="settingsForm">
+      <h3>Settings</h3>
+      <p class="sub">Defaults for new snipers and engine-wide fees. Live vs paper is an env var (`TRADING_MODE`).</p>
+      <div class="grid2">
+        <div><label>Default buy SOL</label><input name="buySol" type="number" step="0.001" /></div>
+        <div><label>Default slippage bps</label><input name="slippageBps" type="number" step="50" /></div>
+        <div><label>Priority fee SOL</label><input name="priorityFeeSol" type="number" step="0.0001" /></div>
+        <div><label>Jito tip SOL</label><input name="jitoTipSol" type="number" step="0.0001" /></div>
+      </div>
+      <div class="toggle"><span>Jito send</span><input type="checkbox" name="jitoEnabled" /></div>
+      <label>Discord webhook</label>
+      <input name="discordWebhook" placeholder="https://discord.com/api/webhooks/..." />
+      <div class="actions">
+        <button type="button" class="ghost" id="settingsCancel">Close</button>
+        <button class="add" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
