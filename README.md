@@ -62,7 +62,7 @@ TWITTER_BEARER_TOKEN=
 POLL_MS=2500
 
 # Optional
-ADMIN_TOKEN=                # schützt /api/* 
+ADMIN_TOKEN=                # schützt /api/* und /ws. UI bleibt öffentlich; Token via /?token=... 
 DISCORD_WEBHOOK_URL=
 JITO_ENABLED=false
 JUPITER_API_KEY=

@@ -1,9 +1,16 @@
 import { normalizeHandle, extractTweetId } from "./ca.js";
 
-function mapTweet(t, username) {
+export function mapTweet(t, username) {
   const text = t.text || t.full_text || t.fullText || "";
   const id = String(t.id || t.id_str || t.tweetId || t.rest_id || "");
-  const type = t.isRetweet || t.retweeted_status ? "retweet" : t.isQuoted || t.quoted_status || t.quotedTweet ? "quote" : t.inReplyToStatusId || t.in_reply_to_status_id_str || t.inReplyToId ? "reply" : "tweet";
+  const type =
+    t.isRetweet || t.retweeted_status
+      ? "retweet"
+      : t.isQuoted || t.quoted_status || t.quotedTweet
+        ? "quote"
+        : t.isReply || t.inReplyToStatusId || t.in_reply_to_status_id_str || t.inReplyToId
+          ? "reply"
+          : "tweet";
 
   const media = [];
   const entities = t.extendedEntities || t.extended_entities || t.entities || {};
@@ -30,7 +37,8 @@ function mapTweet(t, username) {
     quotedText: t.quoted_status?.full_text || t.quotedTweet?.text || t.quoted_status?.text || "",
     createdAt: t.createdAt || t.created_at || new Date().toISOString(),
     inReplyTo: t.inReplyToStatusId || t.in_reply_to_status_id_str || t.inReplyToId || "",
-    inReplyToUser: t.inReplyToScreenName || t.in_reply_to_screen_name || "",
+    inReplyToUser: t.inReplyToScreenName || t.in_reply_to_screen_name || t.inReplyToUsername || t.inReplyToUser || "",
+    conversationId: t.conversationId || t.conversation_id || "",
     quotedId: t.quoted_status_id_str || t.quotedTweet?.id || "",
     quotedUser: t.quoted_status?.user?.screen_name || t.quotedTweet?.author?.userName || "",
     retweetedId: t.retweeted_status?.id_str || "",
@@ -43,7 +51,7 @@ function mapTweet(t, username) {
 }
 
 async function fetchTwitterApiIo(username, apiKey) {
-  const url = `https://api.twitterapi.io/twitter/user/last_tweets?userName=${encodeURIComponent(username)}`;
+  const url = `https://api.twitterapi.io/twitter/user/last_tweets?userName=${encodeURIComponent(username)}&includeReplies=true`;
   const res = await fetch(url, {
     headers: { "X-API-Key": apiKey },
     signal: AbortSignal.timeout(12_000),
@@ -65,8 +73,8 @@ async function fetchTwitterV2(username, bearer) {
   if (!uid) return [];
   const params = new URLSearchParams({
     max_results: "10",
-    "tweet.fields": "created_at,entities,referenced_tweets,conversation_id,text",
-    expansions: "attachments.media_keys,referenced_tweets.id,in_reply_to_user_id",
+    "tweet.fields": "created_at,entities,referenced_tweets,conversation_id,text,in_reply_to_user_id,attachments,author_id",
+    expansions: "attachments.media_keys,referenced_tweets.id,in_reply_to_user_id,author_id,referenced_tweets.id.author_id",
     "media.fields": "url,preview_image_url,type,media_key",
     "user.fields": "username",
   });
@@ -95,6 +103,7 @@ async function fetchTwitterV2(username, bearer) {
         created_at: t.created_at,
         inReplyToStatusId: replied?.id,
         in_reply_to_screen_name: t.in_reply_to_user_id ? users.get(t.in_reply_to_user_id) : "",
+        conversationId: t.conversation_id || "",
         quoted_status_id_str: quoted?.id,
         retweeted_status: rt ? { id_str: rt.id } : null,
         entities: t.entities,
@@ -204,6 +213,7 @@ export function normalizeIngest(raw) {
     createdAt: raw.createdAt || new Date().toISOString(),
     inReplyTo: extractTweetId(raw.inReplyTo || raw.inReplyToId || "") || raw.inReplyTo || "",
     inReplyToUser: normalizeHandle(raw.inReplyToUser || ""),
+    conversationId: extractTweetId(raw.conversationId || "") || raw.conversationId || "",
     quotedId: extractTweetId(raw.quotedId || "") || raw.quotedId || "",
     quotedUser: normalizeHandle(raw.quotedUser || ""),
     retweetedId: raw.retweetedId || "",

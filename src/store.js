@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "fs";
 import { join } from "path";
 import { randomUUID } from "crypto";
+import { config } from "./config.js";
 
 const MAX_EVENTS = 400;
 const MAX_TRADES = 400;
@@ -13,13 +14,13 @@ function nowIso() {
 function emptyState() {
   return {
     settings: {
-      buySol: 0.05,
-      slippageBps: 1500,
-      priorityFeeSol: 0.001,
-      jitoTipSol: 0.0005,
-      jitoEnabled: true,
+      buySol: config.buySol,
+      slippageBps: config.slippageBps,
+      priorityFeeSol: config.priorityFeeSol,
+      jitoTipSol: config.jitoTipSol,
+      jitoEnabled: config.jitoEnabled,
       buySameOnceDefault: true,
-      discordWebhook: "",
+      discordWebhook: config.discordWebhook || "",
     },
     snipers: [],
     events: [],

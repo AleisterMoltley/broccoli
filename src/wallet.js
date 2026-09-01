@@ -7,9 +7,11 @@ export function loadKeypair(secret) {
   try {
     if (raw.startsWith("[")) {
       const arr = Uint8Array.from(JSON.parse(raw));
+      if (arr.length === 32) return Keypair.fromSeed(arr);
       return Keypair.fromSecretKey(arr);
     }
     const decoded = bs58.decode(raw);
+    if (decoded.length === 32) return Keypair.fromSeed(decoded);
     return Keypair.fromSecretKey(decoded);
   } catch (err) {
     throw new Error(`Invalid PRIVATE_KEY: ${err.message}`);

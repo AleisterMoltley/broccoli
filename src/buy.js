@@ -11,7 +11,6 @@ import {
   simulateRaw,
   getFillTokenDelta,
   getSolBalance,
-  isRentFail,
 } from "./solana.js";
 import {
   compileSignedTx,
@@ -68,7 +67,33 @@ async function jupiterSwapTx(quote, userPublicKey, prioritizationFeeLamports) {
   return json;
 }
 
-async function pumpPortalLocal({ publicKey, action, mint, amountSol, slippagePct, priorityFeeSol }) {
+/** PumpPortal sell amounts must be "100%", not the number 100 (that would sell 100 tokens). */
+export function formatPumpPortalAmount(action, { solAmount, percent } = {}) {
+  if (action === "sell") {
+    const p = Math.max(0, Math.min(100, Number(percent) || 0));
+    return `${p}%`;
+  }
+  return solAmount;
+}
+
+export function dexFilterReason(dex, sniper, global, onCurve) {
+  if (!dex) return "dex-unavailable";
+  const minLiq = Number(sniper.minLiqUsd || global.minLiqUsd || 0);
+  const maxMc = Number(sniper.maxMcUsd || global.maxMcUsd || 0);
+  const minMc = Number(sniper.minMcUsd || 0);
+  if (minLiq > 0 && dex.liquidityUsd < minLiq && !onCurve) {
+    return `liq ${dex.liquidityUsd} < ${minLiq}`;
+  }
+  if (maxMc > 0 && dex.marketCap > maxMc) {
+    return `mc ${dex.marketCap} > ${maxMc}`;
+  }
+  if (minMc > 0 && dex.marketCap > 0 && dex.marketCap < minMc) {
+    return `mc ${dex.marketCap} < ${minMc}`;
+  }
+  return null;
+}
+
+async function pumpPortalLocal({ publicKey, action, mint, amount, slippagePct, priorityFeeSol }) {
   const res = await fetch("https://pumpportal.fun/api/trade-local", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -76,7 +101,7 @@ async function pumpPortalLocal({ publicKey, action, mint, amountSol, slippagePct
       publicKey,
       action,
       mint,
-      amount: amountSol,
+      amount,
       denominatedInSol: action === "buy" ? "true" : "false",
       slippage: slippagePct,
       priorityFee: priorityFeeSol,
@@ -122,18 +147,8 @@ export async function fastGate(mint, sniper, global) {
   let dex = null;
   if (needMc) {
     dex = await fetchDex(mint);
-    const minLiq = Number(sniper.minLiqUsd || global.minLiqUsd || 0);
-    const maxMc = Number(sniper.maxMcUsd || global.maxMcUsd || 0);
-    const minMc = Number(sniper.minMcUsd || 0);
-    if (minLiq > 0 && dex && dex.liquidityUsd < minLiq && !(info.curve && info.curve.onCurve)) {
-      return { ok: false, reason: `liq ${dex.liquidityUsd} < ${minLiq}`, info, dex };
-    }
-    if (maxMc > 0 && dex && dex.marketCap > maxMc) {
-      return { ok: false, reason: `mc ${dex.marketCap} > ${maxMc}`, info, dex };
-    }
-    if (minMc > 0 && dex && dex.marketCap > 0 && dex.marketCap < minMc) {
-      return { ok: false, reason: `mc ${dex.marketCap} < ${minMc}`, info, dex };
-    }
+    const reason = dexFilterReason(dex, sniper, global, Boolean(info.curve && info.curve.onCurve));
+    if (reason) return { ok: false, reason, info, dex };
   }
 
   return { ok: true, info, dex };
@@ -316,7 +331,7 @@ export async function executeBuy({
         publicKey,
         action: "buy",
         mint,
-        amountSol: paySol,
+        amount: formatPumpPortalAmount("buy", { solAmount: paySol }),
         slippagePct,
         priorityFeeSol,
       });
@@ -445,7 +460,7 @@ export async function executeSell({
       publicKey,
       action: "sell",
       mint,
-      amountSol: percent,
+      amount: formatPumpPortalAmount("sell", { percent }),
       slippagePct,
       priorityFeeSol,
     });

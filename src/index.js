@@ -52,14 +52,6 @@ const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 
-app.use((req, res, next) => {
-  if (!config.adminToken) return next();
-  if (req.path === "/health" || req.path === "/" || req.path.startsWith("/assets")) return next();
-  const token = req.headers["x-admin-token"] || req.query.token;
-  if (token !== config.adminToken) return res.status(401).json({ error: "unauthorized" });
-  next();
-});
-
 app.get("/health", (_req, res) => {
   res.json({
     ok: true,
@@ -69,6 +61,16 @@ app.get("/health", (_req, res) => {
     snipers: store.listSnipers().filter((s) => s.enabled !== false).length,
     uptime: process.uptime(),
   });
+});
+
+// UI assets must stay public: <script src="/app.js"> cannot send x-admin-token.
+app.use(express.static(join(__dirname, "public")));
+
+app.use((req, res, next) => {
+  if (!config.adminToken) return next();
+  const token = req.headers["x-admin-token"] || req.query.token;
+  if (token !== config.adminToken) return res.status(401).json({ error: "unauthorized" });
+  next();
 });
 
 function publicWallet() {
@@ -101,7 +103,12 @@ app.get("/api/state", async (_req, res) => {
       wallet,
       types: SNIPER_TYPES,
       activityTypes: ACTIVITY_TYPES,
-      settings: { ...configToClient(), ...store.getSettings() },
+      settings: {
+        ...store.getSettings(),
+        maxBuySol: config.maxBuySol,
+        dailyMaxSol: config.dailyMaxSol,
+        tradingMode: config.tradingMode,
+      },
       snipers: store.listSnipers(),
       events: store.listEvents(60),
       trades: store.listTrades(60),
@@ -118,19 +125,6 @@ app.get("/api/state", async (_req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-
-function configToClient() {
-  return {
-    buySol: store.getSettings().buySol || config.buySol,
-    slippageBps: store.getSettings().slippageBps || config.slippageBps,
-    priorityFeeSol: store.getSettings().priorityFeeSol || config.priorityFeeSol,
-    jitoTipSol: store.getSettings().jitoTipSol || config.jitoTipSol,
-    jitoEnabled: store.getSettings().jitoEnabled || config.jitoEnabled,
-    maxBuySol: config.maxBuySol,
-    dailyMaxSol: config.dailyMaxSol,
-    tradingMode: config.tradingMode,
-  };
-}
 
 app.post("/api/settings", (req, res) => {
   const allowed = ["buySol", "slippageBps", "priorityFeeSol", "jitoTipSol", "jitoEnabled", "discordWebhook", "buySameOnceDefault"];
@@ -251,8 +245,6 @@ app.get("/api/token/:mint", async (req, res) => {
   }
 });
 
-app.use(express.static(join(__dirname, "public")));
-
 function sanitizeSniper(body, partial = false) {
   if (!body || typeof body !== "object") throw new Error("invalid body");
   const out = {};
@@ -326,6 +318,24 @@ wss.on("connection", (ws, req) => {
 
 startBlockhashLoop();
 engine.start();
+
+function shutdown(signal) {
+  console.log(`[snipe] ${signal}, flushing`);
+  try {
+    engine.stop();
+  } catch {
+    /* ignore */
+  }
+  try {
+    store.flush();
+  } catch {
+    /* ignore */
+  }
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 2500).unref();
+}
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
 
 server.listen(config.port, "0.0.0.0", () => {
   console.log(`[snipe] http://0.0.0.0:${config.port}  mode=${config.tradingMode}  wallet=${publicWallet() || "none"}`);

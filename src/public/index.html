@@ -312,8 +312,10 @@
         <input name="mint" placeholder="Token mint to buy" />
       </div>
 
-      <label>Activity types</label>
-      <div class="checks" id="actChecks"></div>
+      <div data-show="activity">
+        <label>Activity types</label>
+        <div class="checks" id="actChecks"></div>
+      </div>
 
       <div class="grid2">
         <div>
@@ -341,6 +343,10 @@
         <div>
           <label>Stop loss %</label>
           <input name="slPct" type="number" step="1" min="0" placeholder="0 = off" />
+        </div>
+        <div>
+          <label>Timeout (sec)</label>
+          <input name="timeoutSec" type="number" step="1" min="0" placeholder="0 = off" />
         </div>
       </div>
       <div class="grid2">

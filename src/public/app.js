@@ -250,6 +250,7 @@ document.getElementById("form").addEventListener("submit", async (e) => {
     jitoTipSol: Number(f.jitoTipSol.value),
     tpPct: Number(f.tpPct.value || 0),
     slPct: Number(f.slPct.value || 0),
+    timeoutSec: Number(f.timeoutSec.value || 0),
     minLiqUsd: Number(f.minLiqUsd.value || 0),
     maxMcUsd: Number(f.maxMcUsd.value || 0),
     blacklistKeywords: split(f.blacklistKeywords.value),
@@ -356,7 +357,11 @@ function connectWs() {
 }
 
 refresh().catch((err) => {
-  document.getElementById("typeList").innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+  const hint =
+    /unauthorized/i.test(err.message)
+      ? " — open this page as /?token=YOUR_ADMIN_TOKEN"
+      : "";
+  document.getElementById("typeList").innerHTML = `<div class="empty">${esc(err.message)}${hint}</div>`;
 });
 connectWs();
 setInterval(() => refresh().catch(() => {}), 15000);
