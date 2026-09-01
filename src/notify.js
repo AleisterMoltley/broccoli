@@ -17,7 +17,7 @@ export function tradeEmbed({ title, sniper, mint, status, sol, sig, reason, user
   const color =
     status === "filled" ? 0x22c55e : status === "paper-quoted" || status === "submitted" ? 0x3b82f6 : status === "failed" || status === "dropped" ? 0xef4444 : 0xeab308;
   return {
-    username: "Solana X-Sniper",
+    username: "Broccoli",
     embeds: [
       {
         title,

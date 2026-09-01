@@ -12,10 +12,11 @@ const ICONS = {
   hash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10 4L7 20M17 4l-3 16M5 9h15M4 15h15"/></svg>`,
   bolt: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 10-13h-7l0-7z"/></svg>`,
 };
-
 const TONE = { orange: "orange", blue: "blue", pink: "pink", purple: "purple", magenta: "magenta", teal: "teal" };
 
 let state = null;
+let activeMint = localStorage.getItem("broccoli_mint") || "";
+let discover = { trending: [], watchlist: [] };
 
 function headers(json = true) {
   const h = {};
@@ -41,6 +42,19 @@ function esc(s) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+function fmtUsd(n) {
+  const x = Number(n || 0);
+  if (!x) return "—";
+  if (x >= 1e6) return "$" + (x / 1e6).toFixed(2) + "M";
+  if (x >= 1e3) return "$" + (x / 1e3).toFixed(1) + "k";
+  return "$" + x.toFixed(4);
+}
+
+function setView(name) {
+  document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === name));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "view-" + name));
 }
 
 function renderTypes() {
@@ -75,10 +89,8 @@ function renderStats() {
   ]
     .map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v mono">${v}</div></div>`)
     .join("");
-
   const mode = (w.mode || "paper").toUpperCase();
-  const pill = document.getElementById("modePill");
-  pill.classList.toggle("live", mode === "LIVE");
+  document.getElementById("modePill").classList.toggle("live", mode === "LIVE");
   document.getElementById("modeLabel").textContent = mode;
   document.getElementById("balPill").textContent =
     w.sol == null ? `${shortPk(w.pubkey)}` : `${Number(w.sol).toFixed(3)} SOL · ${shortPk(w.pubkey)}`;
@@ -89,7 +101,7 @@ function renderTasks() {
   const list = state.snipers || [];
   const root = document.getElementById("taskList");
   if (!list.length) {
-    root.innerHTML = `<div class="empty">No tasks yet. Hit + Add on a sniper type — 24/7 execution runs on this server.</div>`;
+    root.innerHTML = `<div class="empty">No tasks yet. Hit Add on a sniper type — 24/7 execution runs on this server.</div>`;
     return;
   }
   root.innerHTML = list
@@ -123,43 +135,57 @@ function renderTasks() {
   );
 }
 
-function renderFeed() {
-  const events = state.events || [];
-  document.getElementById("feed").innerHTML = events.length
-    ? events
-        .map(
-          (e) => `<div class="item">
-            <div class="row"><span>@${esc(e.username || "system")} · ${esc(e.tweetType || e.kind)}</span><span>${esc((e.ts || "").slice(11, 19))}</span></div>
-            <div class="txt">${esc(e.text || e.kind)}</div>
-          </div>`
-        )
-        .join("")
-    : `<div class="empty">Waiting for X activity. Add a sniper, or fire a demo signal.</div>`;
+function statusTag(status) {
+  if (status === "filled") return "ok";
+  if (status === "submitted") return "sent";
+  if (status === "paper-quoted" || status === "paper-sold") return "quote";
+  if (status === "failed" || status === "dropped") return "fail";
+  return "skip";
+}
 
+function renderFeed() {
+  const items = state.feed || [];
+  const root = document.getElementById("feed");
+  if (!items.length) {
+    root.innerHTML = `<div class="empty">Waiting for X activity. Add a sniper, or fire a demo signal.</div>`;
+    return;
+  }
+  root.innerHTML = items
+    .map((e) => {
+      if (e.kind === "trade") {
+        return `<div class="item">
+          <div class="row">
+            <span>@${esc(e.username)} <span class="tag ${statusTag(e.status)}">${esc(e.status)}</span> ${esc(e.side)}</span>
+            <span>${esc((e.ts || "").slice(11, 19))}</span>
+          </div>
+          <div class="txt mono">${esc(e.mint)}</div>
+          <div class="row"><span>${e.solIn ? e.solIn + " SOL" : ""} ${e.reason ? "· " + esc(e.reason) : ""}</span>
+            <span>${e.signature ? `<a href="https://solscan.io/tx/${e.signature}" target="_blank">tx</a>` : ""}</span></div>
+        </div>`;
+      }
+      return `<div class="item">
+        <div class="row"><span>@${esc(e.username || "system")} · ${esc(e.tweetType || e.kind)}</span><span>${esc((e.ts || "").slice(11, 19))}</span></div>
+        <div class="txt">${esc(e.text || e.kind)}</div>
+      </div>`;
+    })
+    .join("");
+}
+
+function renderTradesAndPos() {
   const trades = state.trades || [];
   document.getElementById("trades").innerHTML = trades.length
     ? trades
-        .map((t) => {
-          const tag =
-            t.status === "filled"
-              ? "ok"
-              : t.status === "submitted"
-                ? "sent"
-                : t.status === "paper-quoted" || t.status === "paper-sold"
-                  ? "quote"
-                  : t.status === "failed" || t.status === "dropped"
-                    ? "fail"
-                    : "skip";
-          return `<div class="item">
+        .map(
+          (t) => `<div class="item">
             <div class="row">
-              <span><span class="tag ${tag}">${esc(t.status)}</span> ${esc(t.side)} ${esc(t.sniperType || "")}</span>
+              <span><span class="tag ${statusTag(t.status)}">${esc(t.status)}</span> ${esc(t.side)} ${esc(t.sniperType || "")}</span>
               <span>${esc((t.ts || "").slice(11, 19))}</span>
             </div>
             <div class="txt mono">${esc(t.mint)}</div>
             <div class="row"><span>${t.solIn ? t.solIn + " SOL" : ""} ${t.reason ? "· " + esc(t.reason) : ""}</span>
               <span>${t.signature ? `<a href="https://solscan.io/tx/${t.signature}" target="_blank">tx</a>` : ""}</span></div>
-          </div>`;
-        })
+          </div>`
+        )
         .join("")
     : `<div class="empty">No executions yet.</div>`;
 
@@ -173,7 +199,10 @@ function renderFeed() {
               <div class="mono" style="color:var(--muted);font-size:12px">${esc(p.mint)}</div>
               <div style="color:var(--muted);font-size:12px">${p.solIn} SOL in · ${esc(p.status || "")}${p.lastPnlPct != null ? " · " + Number(p.lastPnlPct).toFixed(1) + "%" : ""}</div>
             </div>
-            <button class="add" style="height:32px" data-sell="${esc(p.mint)}">Sell</button>
+            <div style="display:flex;gap:6px">
+              <button class="ghost" style="height:32px" data-chart="${esc(p.mint)}">Chart</button>
+              <button class="add" style="height:32px" data-sell="${esc(p.mint)}">Sell</button>
+            </div>
           </div>`
         )
         .join("")
@@ -188,6 +217,138 @@ function renderFeed() {
       }
     })
   );
+  document.querySelectorAll("[data-chart]").forEach((b) =>
+    b.addEventListener("click", () => openChart(b.dataset.chart))
+  );
+}
+
+function tokenCardHtml(t) {
+  const chg = Number(t.priceChange24h || 0);
+  return `<div class="tok" data-mint="${esc(t.mint)}">
+    <div class="sym">${esc(t.symbol || t.mint.slice(0, 6))}</div>
+    <div class="name">${esc(t.name || "")}</div>
+    <div class="px"><span class="mono">${fmtUsd(t.priceUsd)}</span><span class="${chg >= 0 ? "up" : "down"}">${chg.toFixed(1)}%</span></div>
+    <div class="px" style="color:var(--muted)"><span>MC ${fmtUsd(t.marketCap)}</span><span>Liq ${fmtUsd(t.liquidityUsd)}</span></div>
+  </div>`;
+}
+
+function renderDiscover() {
+  const trend = document.getElementById("trending");
+  const list = discover.trending || [];
+  trend.innerHTML = list.length ? list.map(tokenCardHtml).join("") : `<div class="empty">No trending tokens right now.</div>`;
+  const wlMints = (state.watchlist || []).map((w) => w.mint);
+  const cards = (discover.trending || []).filter((t) => wlMints.includes(t.mint));
+  const extra = wlMints.filter((m) => !cards.some((c) => c.mint === m)).map((mint) => ({ mint, symbol: mint.slice(0, 6), priceUsd: 0, priceChange24h: 0 }));
+  const watch = document.getElementById("watchlist");
+  const all = [...cards, ...extra];
+  watch.innerHTML = all.length ? all.map(tokenCardHtml).join("") : `<div class="empty">Watchlist is empty. Open a chart and hit Watch.</div>`;
+  document.querySelectorAll("[data-mint]").forEach((el) => el.addEventListener("click", () => openChart(el.dataset.mint)));
+}
+
+function renderBoard() {
+  const rows = state.leaderboard || [];
+  const root = document.getElementById("board");
+  if (!rows.length) {
+    root.innerHTML = `<div class="empty">Leaderboard fills as watched accounts trigger buys.</div>`;
+    return;
+  }
+  root.innerHTML = `<table class="board">
+    <thead><tr><th>Trader</th><th>Fills</th><th>Quotes</th><th>SOL in</th><th>Avg PnL</th><th></th></tr></thead>
+    <tbody>
+      ${rows
+        .map(
+          (r) => `<tr>
+            <td>@${esc(r.username)}</td>
+            <td class="mono">${r.filled}</td>
+            <td class="mono">${r.quotes}</td>
+            <td class="mono">${r.solIn}</td>
+            <td class="${r.avgPnlPct >= 0 ? "up" : "down"}">${r.avgPnlPct.toFixed(1)}%</td>
+            <td>${r.following ? `<span class="tag ok">following</span>` : `<button class="icon-btn" data-follow="${esc(r.username)}">Follow</button>`}</td>
+          </tr>`
+        )
+        .join("")}
+    </tbody>
+  </table>`;
+  root.querySelectorAll("[data-follow]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      await api("/api/follow", { method: "POST", body: JSON.stringify({ username: b.dataset.follow }) });
+      await refresh();
+    })
+  );
+}
+
+function drawChart(bars, markers) {
+  const canvas = document.getElementById("ohlcv");
+  const ctx = canvas.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const w = (canvas.width = Math.max(300, canvas.clientWidth) * dpr);
+  const h = (canvas.height = 280 * dpr);
+  ctx.clearRect(0, 0, w, h);
+  if (!bars.length) {
+    ctx.fillStyle = "#5c5f6b";
+    ctx.font = `${12 * dpr}px Inter, sans-serif`;
+    ctx.fillText("No OHLCV yet — Dexscreener embed below if a pair exists.", 16 * dpr, h / 2);
+    return;
+  }
+  const closes = bars.map((b) => b.c);
+  const min = Math.min(...closes);
+  const max = Math.max(...closes);
+  const span = max - min || max * 0.01 || 1;
+  const pad = 16 * dpr;
+  ctx.beginPath();
+  bars.forEach((b, i) => {
+    const x = pad + (i / Math.max(1, bars.length - 1)) * (w - pad * 2);
+    const y = h - pad - ((b.c - min) / span) * (h - pad * 2);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = closes[closes.length - 1] >= closes[0] ? "#3dd68c" : "#ff5d6c";
+  ctx.lineWidth = 2 * dpr;
+  ctx.stroke();
+  const t0 = bars[0].t;
+  const t1 = bars[bars.length - 1].t || t0 + 1;
+  for (const m of markers || []) {
+    if (!m.ts || m.ts < t0 || m.ts > t1) continue;
+    const x = pad + ((m.ts - t0) / (t1 - t0)) * (w - pad * 2);
+    ctx.fillStyle = m.side === "sell" ? "#ff5d6c" : "#6d7cff";
+    ctx.beginPath();
+    ctx.moveTo(x, pad);
+    ctx.lineTo(x - 5 * dpr, pad + 10 * dpr);
+    ctx.lineTo(x + 5 * dpr, pad + 10 * dpr);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+async function openChart(mint) {
+  activeMint = mint;
+  localStorage.setItem("broccoli_mint", mint);
+  setView("chart");
+  document.getElementById("chartTitle").textContent = mint.slice(0, 8) + "…";
+  document.getElementById("chartSub").textContent = "Loading market data…";
+  try {
+    const [tok, ohlcv] = await Promise.all([api("/api/token/" + mint), api("/api/token/" + mint + "/ohlcv")]);
+    const card = tok.card || ohlcv.card || {};
+    document.getElementById("chartTitle").textContent = `${card.symbol || "Token"}  ${fmtUsd(card.priceUsd)}`;
+    document.getElementById("chartSub").textContent = `${card.name || mint} · MC ${fmtUsd(card.marketCap)} · Liq ${fmtUsd(card.liquidityUsd)} · ${card.dex || ""}`;
+    drawChart(ohlcv.bars || [], ohlcv.markers || tok.markers || []);
+    const iframe = document.getElementById("dexEmbed");
+    if (card.chartEmbed) {
+      iframe.src = card.chartEmbed;
+      iframe.style.display = "block";
+    } else {
+      iframe.removeAttribute("src");
+      iframe.style.display = "none";
+    }
+    document.getElementById("theses").innerHTML = (tok.theses || [])
+      .map((t) => `<div class="thesis"><div class="who">@${esc(t.username)} · ${(t.ts || "").slice(0, 16)}</div>${esc(t.text)}</div>`)
+      .join("") || `<div class="empty">No theses yet.</div>`;
+    document.getElementById("markers").innerHTML = (tok.markers || [])
+      .map((m) => `<div class="item"><div class="row"><span>@${esc(m.username)} ${esc(m.side)}</span><span class="tag ${statusTag(m.status)}">${esc(m.status)}</span></div></div>`)
+      .join("") || `<div class="empty">No fills on this mint yet.</div>`;
+  } catch (err) {
+    document.getElementById("chartSub").textContent = err.message;
+  }
 }
 
 function showFields(type) {
@@ -211,7 +372,7 @@ function openModal(type) {
   document.getElementById("modalSub").textContent = meta?.description || "";
   const acts = state.activityTypes || [];
   document.getElementById("actChecks").innerHTML = acts
-    .map((a) => `<label><input type="checkbox" name="act" value="${a}" ${["tweet","reply","quote","retweet"].includes(a) ? "checked" : ""}/> ${a}</label>`)
+    .map((a) => `<label><input type="checkbox" name="act" value="${a}" ${["tweet", "reply", "quote", "retweet"].includes(a) ? "checked" : ""}/> ${a}</label>`)
     .join("");
   showFields(type);
   document.getElementById("overlay").classList.add("open");
@@ -262,6 +423,7 @@ document.getElementById("form").addEventListener("submit", async (e) => {
     await api("/api/snipers", { method: "POST", body: JSON.stringify(body) });
     closeModal();
     await refresh();
+    setView("snipers");
   } catch (err) {
     alert(err.message);
   }
@@ -324,21 +486,91 @@ document.getElementById("demoBtn").onclick = async () => {
       }),
     });
     await refresh();
+    await openChart("EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm");
   } catch (err) {
     alert(err.message);
   }
 };
 
-document.querySelectorAll(".tabs button").forEach((b) => {
+document.querySelectorAll(".nav button").forEach((b) => {
   b.addEventListener("click", () => {
-    document.querySelectorAll(".tabs button").forEach((x) => x.classList.remove("on"));
-    b.classList.add("on");
-    const tab = b.dataset.tab;
-    ["feed", "trades", "pos"].forEach((id) => {
-      document.getElementById(id).style.display = id === tab ? "flex" : "none";
-    });
+    setView(b.dataset.view);
+    if (b.dataset.view === "discover") loadDiscover().catch(() => {});
+    if (b.dataset.view === "chart" && activeMint) openChart(activeMint).catch(() => {});
   });
 });
+
+document.getElementById("quickBuy").onclick = async () => {
+  if (!activeMint) return alert("Pick a token first.");
+  try {
+    await api("/api/buy", { method: "POST", body: JSON.stringify({ mint: activeMint, buySol: state.settings.buySol }) });
+    await refresh();
+  } catch (err) {
+    alert(err.message);
+  }
+};
+
+document.getElementById("watchBtn").onclick = async () => {
+  if (!activeMint) return;
+  try {
+    await api("/api/watchlist", { method: "POST", body: JSON.stringify({ mint: activeMint }) });
+    await refresh();
+    await loadDiscover();
+  } catch (err) {
+    alert(err.message);
+  }
+};
+
+document.getElementById("thesisForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!activeMint) return;
+  const text = e.target.text.value.trim();
+  if (!text) return;
+  try {
+    await api("/api/thesis", { method: "POST", body: JSON.stringify({ mint: activeMint, text }) });
+    e.target.reset();
+    await openChart(activeMint);
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+let searchTimer = null;
+document.getElementById("searchBox").addEventListener("input", (e) => {
+  const q = e.target.value.trim();
+  clearTimeout(searchTimer);
+  if (q.length < 2) {
+    document.getElementById("searchResults").classList.remove("open");
+    return;
+  }
+  searchTimer = setTimeout(async () => {
+    try {
+      const data = await api("/api/search?q=" + encodeURIComponent(q));
+      const box = document.getElementById("searchResults");
+      const rows = data.results || [];
+      box.innerHTML = rows.length
+        ? rows.map((t) => `<button data-go="${esc(t.mint)}"><b>${esc(t.symbol)}</b> · ${esc(t.name)} <span class="mono">${fmtUsd(t.priceUsd)}</span></button>`).join("")
+        : `<button disabled>No Solana results</button>`;
+      box.classList.add("open");
+      box.querySelectorAll("[data-go]").forEach((b) =>
+        b.addEventListener("click", () => {
+          box.classList.remove("open");
+          openChart(b.dataset.go);
+        })
+      );
+    } catch {
+      /* ignore */
+    }
+  }, 250);
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".search")) document.getElementById("searchResults").classList.remove("open");
+});
+
+async function loadDiscover() {
+  discover = await api("/api/discover");
+  renderDiscover();
+}
 
 async function refresh() {
   state = await api("/api/state");
@@ -346,6 +578,9 @@ async function refresh() {
   renderStats();
   renderTasks();
   renderFeed();
+  renderTradesAndPos();
+  renderBoard();
+  renderDiscover();
 }
 
 function connectWs() {
@@ -356,12 +591,14 @@ function connectWs() {
   ws.onclose = () => setTimeout(connectWs, 2500);
 }
 
-refresh().catch((err) => {
-  const hint =
-    /unauthorized/i.test(err.message)
-      ? " — open this page as /?token=YOUR_ADMIN_TOKEN"
-      : "";
-  document.getElementById("typeList").innerHTML = `<div class="empty">${esc(err.message)}${hint}</div>`;
-});
+refresh()
+  .then(() => loadDiscover())
+  .then(() => {
+    if (activeMint) return openChart(activeMint);
+  })
+  .catch((err) => {
+    const hint = /unauthorized/i.test(err.message) ? " — open this page as /?token=YOUR_ADMIN_TOKEN" : "";
+    document.getElementById("typeList").innerHTML = `<div class="empty">${esc(err.message)}${hint}</div>`;
+  });
 connectWs();
 setInterval(() => refresh().catch(() => {}), 15000);

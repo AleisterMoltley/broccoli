@@ -29,6 +29,8 @@ function emptyState() {
     seenCas: {},
     daily: { day: "", spentSol: 0 },
     stats: { signals: 0, buys: 0, fails: 0, sold: 0, paperQuotes: 0 },
+    watchlist: [],
+    theses: [],
   };
 }
 
@@ -43,6 +45,8 @@ export function createStore(dataDir) {
     state.stats = { ...emptyState().stats, ...(state.stats || {}) };
     state.seenCas = state.seenCas || {};
     state.daily = state.daily || { day: "", spentSol: 0 };
+    state.watchlist = state.watchlist || [];
+    state.theses = state.theses || [];
   } catch {
     persistNow();
   }
@@ -248,6 +252,44 @@ export function createStore(dataDir) {
     },
     stats() {
       return { ...state.stats, dailySpentSol: this.dailySpent() };
+    },
+    listWatchlist() {
+      return state.watchlist.slice();
+    },
+    addWatch(mint) {
+      const m = String(mint || "");
+      if (!m) throw new Error("mint required");
+      const existing = state.watchlist.find((w) => w.mint === m);
+      if (existing) return existing;
+      const row = { mint: m, addedAt: nowIso() };
+      state.watchlist.unshift(row);
+      persist();
+      return row;
+    },
+    removeWatch(mint) {
+      const before = state.watchlist.length;
+      state.watchlist = state.watchlist.filter((w) => w.mint !== mint);
+      persist();
+      return state.watchlist.length !== before;
+    },
+    listTheses(mint) {
+      const rows = state.theses.slice();
+      if (!mint) return rows.slice(0, 80);
+      return rows.filter((t) => t.mint === mint).slice(0, 80);
+    },
+    addThesis({ mint, text, username }) {
+      const row = {
+        id: randomUUID(),
+        mint: String(mint || ""),
+        text: String(text || "").slice(0, 500),
+        username: String(username || "you").replace(/^@/, "").slice(0, 40),
+        ts: nowIso(),
+      };
+      if (!row.mint || !row.text) throw new Error("mint and text required");
+      state.theses.unshift(row);
+      if (state.theses.length > 400) state.theses.length = 400;
+      persist();
+      return row;
     },
     flush() {
       if (persistTimer) {

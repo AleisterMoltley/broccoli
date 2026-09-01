@@ -10,6 +10,8 @@ import { getSolBalance, fetchDex, readPumpCurve, startBlockhashLoop, isWeakRpc }
 import { createTwitterPoller, normalizeIngest } from "./twitter.js";
 import { createEngine } from "./engine.js";
 import { extractTweetId, isValidMint, normalizeHandle } from "./ca.js";
+import { fetchTrending, fetchTokenCard, fetchOhlcv, searchTokens } from "./market.js";
+import { buildFeed, buildLeaderboard, markersForMint } from "./social.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -124,6 +126,13 @@ app.get("/api/state", async (_req, res) => {
         stats: twitter.stats,
         watching: engine.watched(),
       },
+      feed: buildFeed({ events: store.listEvents(80), trades: store.listTrades(80), limit: 80 }),
+      leaderboard: buildLeaderboard({
+        trades: store.listTrades(200),
+        positions: store.listPositions(),
+        snipers: store.listSnipers(),
+      }),
+      watchlist: store.listWatchlist(),
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -242,8 +251,103 @@ app.post("/api/sell", async (req, res) => {
 
 app.get("/api/token/:mint", async (req, res) => {
   try {
-    const [dex, curve] = await Promise.all([fetchDex(req.params.mint), readPumpCurve(req.params.mint)]);
-    res.json({ dex, curve });
+    if (!isValidMint(req.params.mint) && req.params.mint.length < 32) {
+      return res.status(400).json({ error: "invalid mint" });
+    }
+    const [dex, curve, card] = await Promise.all([
+      fetchDex(req.params.mint),
+      readPumpCurve(req.params.mint),
+      fetchTokenCard(req.params.mint),
+    ]);
+    res.json({
+      dex,
+      curve,
+      card,
+      theses: store.listTheses(req.params.mint),
+      markers: markersForMint(store.listTrades(200), req.params.mint),
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.get("/api/token/:mint/ohlcv", async (req, res) => {
+  try {
+    const data = await fetchOhlcv(req.params.mint);
+    data.markers = markersForMint(store.listTrades(200), req.params.mint);
+    res.json(data);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.get("/api/discover", async (_req, res) => {
+  try {
+    const trending = await fetchTrending(12);
+    res.json({ trending, watchlist: store.listWatchlist() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get("/api/search", async (req, res) => {
+  try {
+    const q = String(req.query.q || "");
+    res.json({ q, results: await searchTokens(q, 12) });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post("/api/watchlist", (req, res) => {
+  try {
+    const mint = req.body.mint;
+    if (!isValidMint(mint)) return res.status(400).json({ error: "invalid mint" });
+    res.json(store.addWatch(mint));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete("/api/watchlist/:mint", (req, res) => {
+  const ok = store.removeWatch(req.params.mint);
+  if (!ok) return res.status(404).json({ error: "not found" });
+  res.json({ ok: true });
+});
+
+app.post("/api/thesis", (req, res) => {
+  try {
+    const mint = req.body.mint;
+    if (!isValidMint(mint)) return res.status(400).json({ error: "invalid mint" });
+    const row = store.addThesis({
+      mint,
+      text: req.body.text,
+      username: req.body.username || "you",
+    });
+    broadcast({ type: "thesis", payload: row });
+    res.json(row);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post("/api/follow", (req, res) => {
+  try {
+    const handle = normalizeHandle(req.body.username || req.body.handle || "");
+    if (!handle) return res.status(400).json({ error: "username required" });
+    const existing = store.listSnipers().find(
+      (s) => s.type === "ca" && s.enabled !== false && (s.accounts || []).includes(handle)
+    );
+    if (existing) return res.json(existing);
+    const sniper = store.addSniper({
+      type: "ca",
+      name: `@${handle}`,
+      accounts: [handle],
+      buySol: store.getSettings().buySol,
+      buySameOnce: true,
+    });
+    broadcast({ type: "snipers", payload: store.listSnipers() });
+    res.json(sniper);
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

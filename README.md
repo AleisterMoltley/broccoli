@@ -1,68 +1,83 @@
-# Solana X Auto-Sniper
+# Broccoli — Solana social sniper
 
-24/7 Railway-Service, der das Auto-Sniper-Menü (CA / Keyword / Image / Interaction / Post Interaction / Activity) nachbaut und auf **Solana mainnet** kauft.
+24/7 Railway service that snipes Solana tokens from X/Twitter **and** runs a fomo-style terminal: discover, charts, social feed, leaderboard, watchlist, theses, and one-click buy.
 
-Wenn ein getrackter X-Account eine Contract Address postet (oder ein Keyword, ein Bild, eine Interaktion, …), extrahiert der Engine die Mint, prüft optional Safety-Filter und routed den Buy:
+When a watched X account posts a contract address (or a keyword, image, interaction, …), the engine extracts the mint, applies optional safety filters, and routes the buy:
 
-1. **Pump.fun Bonding Curve / PumpSwap** über PumpPortal `trade-local` (lokal signiert, Key verlässt den Server nicht Richtung PumpPortal außer der Public Key)
-2. Fallback **Jupiter Swap v1** (`lite-api.jup.ag`) für migrierte / AMM-Token
+1. **Pump.fun bonding curve / PumpSwap** via PumpPortal `trade-local` (signed locally; the private key never leaves this server)
+2. Fallback **Jupiter Swap v1** (`lite-api.jup.ag`) for migrated / AMM tokens
 3. Optional **Jito** block engine
 
-Default ist **paper** — es wird nichts on-chain gesendet, bis `TRADING_MODE=live` und `PRIVATE_KEY` gesetzt sind.
+Default mode is **paper** — nothing is sent on-chain until `TRADING_MODE=live` and `PRIVATE_KEY` are set.
 
-Status-Maschine (UI lügt nicht mehr):
+## What we took from fomo.family
 
-| Status | Bedeutung |
+fomo.family is a social trading app (feed of real trades, leaderboard, follow/alerts, token pages with charts and theses, trending, quick buy). Broccoli is the self-hosted competitor on **your** wallet and snipers — not their custodial gasless stack.
+
+| fomo.family | Broccoli |
 |---|---|
-| `submitted` | Tx gesendet, **noch nicht** bestätigt |
-| `filled` | `getSignatureStatuses` ohne `err` (processed/confirmed) |
-| `failed` / `dropped` | Send-Fehler, on-chain `err`, oder Confirm-Timeout |
-| `paper-quoted` | Nur Quote/Curve-Estimate, **kein** Fill |
-| `paper-no-route` | Kein Markt — zählt nicht als Buy |
+| Social feed of buys/sells | Live feed of your sniper fills + X signals |
+| Leaderboard of traders | Leaderboard of watched X accounts (fills, quotes, PnL) |
+| Follow + alerts | Follow creates a CA sniper on that handle |
+| Token chart + trade markers | GeckoTerminal OHLCV canvas + Dexscreener embed + your markers |
+| Theses on the chart | Local theses stored on `/data` |
+| Trending tokens | Dexscreener Solana token-boosts |
+| One-click buy | Quick buy from the chart (paper or live) |
+| Apple Pay / gasless / perps / Base | Not copied — we stay self-custodial Solana |
+
+## Status machine (the UI does not fake fills)
+
+| Status | Meaning |
+|---|---|
+| `submitted` | Tx sent, **not** confirmed yet |
+| `filled` | `getSignatureStatuses` with no `err` (processed/confirmed) |
+| `failed` / `dropped` | Send error, on-chain `err`, or confirm timeout |
+| `paper-quoted` | Quote / curve estimate only — **not** a fill |
+| `paper-no-route` | No market — does not count as a buy |
 | `skipped` | not-a-mint, already-bought, daily-max, in-flight |
 
-Live-Buy: lokale `buy_exact_sol_in` + PumpPortal + Jupiter **parallel** (`Promise.any`). Jito-Tip liegt in der lokalen Pump-Tx bzw. als Bundle. Confirm erst dann `filled`. `markSeen` erst nach Land. Erster Twitter-Poll ist Warmup (keine Historie-Käufe). `t.co` wird expandiert. TP/SL/Timeout laufen alle 3s.
+Live buy: local `buy_exact_sol_in` + PumpPortal + Jupiter in parallel. Jito tip rides in the local Pump tx or as a bundle. `filled` only after confirm. `markSeen` only after land. First Twitter poll is warmup (no historical buys). `t.co` links are expanded. TP/SL/timeout tick on `EXIT_MS`.
 
-## Sniper-Typen
+## Sniper types
 
-| Typ | Trigger | Buy |
+| Type | Trigger | Buy |
 |---|---|---|
-| **CA Sniper** | Getrackter Account postet eine Solana-CA (auch pump.fun / Dexscreener / Axiom / Padre / GMGN Links) | diese Mint |
-| **Keyword Sniper** | Account erwähnt Keyword (case-insensitive, exact/partial) | CA im Tweet **oder** fixe Mint |
-| **Image Sniper** | Account interagiert mit einer Referenz-Image-URL (twimg normalisiert) | CA oder fixe Mint |
-| **Interaction Sniper** | Account antwortet / quoted / mentioned einen Target-User | CA oder fixe Mint |
-| **Post Interaction Sniper** | Account replied / quoted / liked eine konkrete Post-ID | CA oder fixe Mint |
-| **Activity Sniper** | Beliebige Activity (tweet, reply, quote, rt, like, follow, pfp, banner, pin, bio) | CA oder fixe Mint |
+| **CA Sniper** | Watched account posts a Solana CA (pump.fun / Dexscreener / Axiom / Padre / GMGN links too) | that mint |
+| **Keyword Sniper** | Account mentions a keyword (case-insensitive, exact/partial) | CA in the tweet **or** a fixed mint |
+| **Image Sniper** | Account interacts with a reference image URL (twimg normalized) | CA or fixed mint |
+| **Interaction Sniper** | Account replies / quotes / mentions a target user | CA or fixed mint |
+| **Post Interaction Sniper** | Account replies / quotes / likes a specific post id | CA or fixed mint |
+| **Activity Sniper** | Any activity (tweet, reply, quote, rt, like, follow, pfp, banner, pin, bio) | CA or fixed mint |
 
-24/7 läuft auf dem Server (Railway). Browser muss nicht offen bleiben.
+The server runs 24/7. The browser does not need to stay open.
 
-## Railway Deploy
+## Railway deploy
 
-Repo: `AleisterMoltley/broccoli`. Source liegt im Repo-Root (nicht als Zip).
+Repo: `AleisterMoltley/broccoli`. Source is at the repo root (not a zip).
 
-1. Railway **New Project → Deploy from GitHub** → dieses Repo, Root = `/`.
-2. Volume anlegen, Mount `/data`.
-3. Variables setzen (mindestens die unteren).
-4. Healthcheck ist `/health`.
+1. Railway **New Project → Deploy from GitHub** → this repo, root `/`.
+2. Add a volume, mount `/data`.
+3. Set variables (at least the ones below).
+4. Healthcheck is `/health`.
 
 ```bash
-# Pflicht
+# required
 TRADING_MODE=paper          # paper | live
 DATA_DIR=/data
 
-# Live-Trading
-PRIVATE_KEY=                # base58 secret oder JSON-byte-array
+# live trading
+PRIVATE_KEY=                # base58 secret or JSON byte array
 RPC_URL=https://mainnet.helius-rpc.com/?api-key=...
-# oder
+# or
 HELIUS_API_KEY=
 
-# X-Feed (eins davon). Ohne Key geht Ingest-Webhook + Demo-Signal.
+# X feed (one of these). Without a key you still have ingest + demo signal.
 TWITTERAPI_IO_KEY=
 TWITTER_BEARER_TOKEN=
 POLL_MS=2500
 
-# Optional
-ADMIN_TOKEN=                # schützt /api/* und /ws. UI bleibt öffentlich; Token via /?token=... 
+# optional
+ADMIN_TOKEN=                # protects /api/* and /ws. UI stays public; pass /?token=...
 DISCORD_WEBHOOK_URL=
 JITO_ENABLED=false
 JUPITER_API_KEY=
@@ -73,9 +88,9 @@ SLIPPAGE_BPS=1500
 PRIORITY_FEE_SOL=0.001
 ```
 
-`Dockerfile` ist Railway-ready. Nixpacks fallback existiert (`nixpacks.toml`).
+`Dockerfile` is Railway-ready. Nixpacks fallback exists (`nixpacks.toml`).
 
-## Lokal
+## Local
 
 ```bash
 git clone https://github.com/AleisterMoltley/broccoli.git
@@ -87,9 +102,9 @@ npm start
 # http://localhost:8080
 ```
 
-UI: **Demo signal** legt einen CA-Sniper auf `@demo_kol` an und feuert WIF — in paper mode ein Paper-Fill über Jupiter-Quote.
+UI: **Demo signal** creates a CA sniper on `@demo_kol` and fires WIF — in paper mode a Jupiter quote, not a fake fill. Discover / Chart / Feed / Leaderboard sit next to Snipers.
 
-## Ingest ohne Twitter-API
+## Ingest without a Twitter API
 
 ```bash
 curl -X POST localhost:8080/api/ingest \
@@ -101,15 +116,17 @@ curl -X POST localhost:8080/api/ingest \
   }'
 ```
 
-Damit kannst du nitter, twitterapi.io-Webhooks, eigene Scraper oder Discord-Bridges davorsetzen.
+Point nitter, twitterapi.io webhooks, your own scrapers, or Discord bridges at that endpoint.
 
-## On-chain Notes
+## On-chain notes
 
-- Mints werden als echte `PublicKey`s validiert; SOL/USDC/USDT und System-Programme werden verworfen.
-- Pump.fun Curve-PDA: `["bonding-curve", mint]` auf `6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P`.
-- Safety (optional): mint/freeze authority, min liquidity, max market cap via Dexscreener.
-- `Buy same CA only once` und `Disable after success` wie im Original.
-- Daily cap `DAILY_MAX_SOL` plus per-snipe `MAX_BUY_SOL`.
-- Live-Mode startet **nicht** ohne gültigen `PRIVATE_KEY`.
+- Mints are validated as real `PublicKey`s; SOL/USDC/USDT and system programs are dropped.
+- Pump.fun curve PDA: `["bonding-curve", mint]` on `6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P`.
+- Optional safety: mint/freeze authority, min liquidity, max market cap via Dexscreener (fail closed if Dexscreener is down).
+- `Buy same CA only once` and `Disable after success` match the original sniper menu.
+- Daily cap `DAILY_MAX_SOL` plus per-snipe `MAX_BUY_SOL`. Submitted live buys reserve the cap; failed/dropped releases it.
+- Live mode **does not start** without a valid `PRIVATE_KEY`, and refuses public RPC unless `ALLOW_PUBLIC_RPC=1`.
 
-Kein Key wird geloggt. Für Production: separates Sniper-Wallet, Helius/Triton RPC, `ADMIN_TOKEN` setzen.
+No key is logged. For production: a dedicated sniper wallet, Helius/Triton RPC, `ADMIN_TOKEN` set.
+
+Paper mode is for wiring and charts. Profit on live fills is **not** guaranteed — 15% default slippage is fill-first, not edge-first.

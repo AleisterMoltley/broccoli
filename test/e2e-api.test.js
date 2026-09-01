@@ -236,3 +236,60 @@ test("keyword sniper without CA does not buy; with mint it does", async () => {
     await srv.stop();
   }
 });
+
+test("discover, search, ohlcv, watchlist, follow, thesis", async () => {
+  const port = 19500 + Math.floor(Math.random() * 300);
+  const dataDir = mkdtempSync(join(tmpdir(), "broccoli-e2e-"));
+  const srv = startServer({
+    PORT: String(port),
+    DATA_DIR: dataDir,
+    TRADING_MODE: "paper",
+  });
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    await waitHealth(base);
+    const disc = await json(base, "/api/discover");
+    assert.equal(disc.status, 200);
+    assert.ok(Array.isArray(disc.body.trending));
+
+    const search = await json(base, "/api/search?q=WIF");
+    assert.equal(search.status, 200);
+    assert.ok(search.body.results.length >= 1);
+    assert.ok(search.body.results.some((t) => t.mint === WIF || (t.symbol || "").toUpperCase().includes("WIF")));
+
+    const ohlcv = await json(base, `/api/token/${WIF}/ohlcv`);
+    assert.equal(ohlcv.status, 200);
+    assert.ok(Array.isArray(ohlcv.body.bars));
+    assert.ok(ohlcv.body.bars.length > 10);
+    assert.ok(ohlcv.body.card.pairAddress);
+
+    const watch = await json(base, "/api/watchlist", {
+      method: "POST",
+      body: JSON.stringify({ mint: WIF }),
+    });
+    assert.equal(watch.status, 200);
+
+    const thesis = await json(base, "/api/thesis", {
+      method: "POST",
+      body: JSON.stringify({ mint: WIF, text: "testing thesis on the chart" }),
+    });
+    assert.equal(thesis.status, 200);
+
+    const follow = await json(base, "/api/follow", {
+      method: "POST",
+      body: JSON.stringify({ username: "@Ansem" }),
+    });
+    assert.equal(follow.status, 200);
+    assert.equal(follow.body.type, "ca");
+    assert.deepEqual(follow.body.accounts, ["ansem"]);
+
+    const html = await fetch(base + "/");
+    const page = await html.text();
+    assert.equal(html.status, 200);
+    assert.match(page, /Broccoli/);
+    assert.match(page, /Discover/);
+    assert.doesNotMatch(page, /Aktive Tasks|Einstellungen|Sniper-Typen/);
+  } finally {
+    await srv.stop();
+  }
+});

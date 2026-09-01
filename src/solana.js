@@ -131,11 +131,19 @@ export async function fetchDex(mint) {
     return {
       symbol: p.baseToken?.symbol || null,
       name: p.baseToken?.name || null,
+      mint: p.baseToken?.address || mint,
       liquidityUsd: Number(p.liquidity?.usd || 0),
       marketCap: Number(p.marketCap || p.fdv || 0),
       priceUsd: Number(p.priceUsd || 0),
+      volume24h: Number(p.volume?.h24 || 0),
+      priceChange24h: Number(p.priceChange?.h24 || 0),
+      pairAddress: p.pairAddress || "",
+      imageUrl: p.info?.imageUrl || "",
       dex: p.dexId,
       pairUrl: p.url,
+      chartEmbed: p.pairAddress
+        ? `https://dexscreener.com/solana/${p.pairAddress}?embed=1&theme=dark&trades=1&info=0`
+        : "",
     };
   } catch {
     return null;

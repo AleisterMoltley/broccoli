@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Auto Sniper — Solana</title>
+  <title>Broccoli — Solana social sniper</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -40,31 +40,36 @@
     }
     button, input, select, textarea { font-family: inherit; }
     a { color: var(--add); }
-
     .top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      padding: 14px 22px;
-      border-bottom: 1px solid var(--line);
-      background: rgba(9,9,12,.85);
-      backdrop-filter: blur(16px);
-      position: sticky;
-      top: 0;
-      z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 12px 18px; border-bottom: 1px solid var(--line);
+      background: rgba(9,9,12,.85); backdrop-filter: blur(16px); position: sticky; top: 0; z-index: 20;
     }
-    .brand {
-      display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.02em;
-    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.02em; }
     .brand .mark {
       width: 28px; height: 28px; border-radius: 8px;
       background: linear-gradient(135deg, #6d7cff, #a78bfa);
       display: grid; place-items: center;
     }
     .brand small { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 4px; }
-    .top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .search {
+      flex: 1; min-width: 180px; max-width: 420px; position: relative;
+    }
+    .search input {
+      width: 100%; background: #0c0d12; color: var(--text); border: 1px solid var(--line-2);
+      border-radius: 10px; padding: 8px 12px; font-size: 13px; outline: none;
+    }
+    .search-results {
+      position: absolute; top: 42px; left: 0; right: 0; background: #12131a; border: 1px solid var(--line-2);
+      border-radius: 12px; z-index: 30; display: none; max-height: 320px; overflow: auto;
+    }
+    .search-results.open { display: block; }
+    .search-results button {
+      display: block; width: 100%; text-align: left; background: transparent; border: 0; color: var(--text);
+      padding: 10px 12px; cursor: pointer; font-size: 13px;
+    }
+    .search-results button:hover { background: #1a1c26; }
+    .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .pill {
       display: inline-flex; align-items: center; gap: 6px;
       padding: 6px 10px; border-radius: 999px;
@@ -74,45 +79,48 @@
     .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); }
     .pill.live .dot { background: var(--green); }
     .pill b { color: var(--text); font-weight: 600; }
-    .mono { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
-
-    .wrap {
-      max-width: 1240px;
-      margin: 0 auto;
-      padding: 22px;
-      display: grid;
-      grid-template-columns: minmax(0, 640px) minmax(0, 1fr);
-      gap: 22px;
-      align-items: start;
+    .mono { font-variant-numeric: tabular-nums; }
+    .nav {
+      display: flex; gap: 4px; padding: 10px 18px 0; flex-wrap: wrap;
     }
-    @media (max-width: 960px) { .wrap { grid-template-columns: 1fr; padding: 14px; } }
-
+    .nav button {
+      background: transparent; border: 0; color: var(--muted); cursor: pointer;
+      padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    }
+    .nav button.on { background: #1a1c26; color: var(--text); }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 16px 18px 40px; }
+    .view { display: none; }
+    .view.on { display: block; }
     .panel {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      padding: 14px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px;
     }
     .panel h2 {
       font-size: 13px; font-weight: 600; color: var(--muted);
-      letter-spacing: .04em; text-transform: uppercase;
-      padding: 4px 8px 12px;
+      letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px 12px;
     }
-
+    .grid-tokens { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .tok {
+      background: var(--card); border: 1px solid var(--line-2); border-radius: 14px; padding: 12px; cursor: pointer;
+    }
+    .tok:hover { background: var(--card-hover); }
+    .tok .sym { font-weight: 700; font-size: 15px; }
+    .tok .name { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .tok .px { margin-top: 8px; font-size: 13px; display: flex; justify-content: space-between; }
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+    .chart-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; margin-bottom: 12px; }
+    .chart-meta h1 { font-size: 22px; letter-spacing: -.03em; }
+    .chart-meta p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .chart-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    canvas.ohlcv { width: 100%; height: 280px; background: #0c0d12; border-radius: 12px; border: 1px solid var(--line); }
+    .embed { width: 100%; height: 420px; border: 0; border-radius: 12px; margin-top: 10px; background: #0c0d12; }
     .sniper-list { display: flex; flex-direction: column; gap: 8px; }
     .sniper-row {
-      display: flex; align-items: center; gap: 14px;
-      background: var(--card);
-      border: 1px solid var(--line-2);
-      border-radius: 16px;
-      padding: 14px 14px 14px 14px;
-      min-height: 76px;
+      display: flex; align-items: center; gap: 14px; background: var(--card);
+      border: 1px solid var(--line-2); border-radius: 16px; padding: 14px; min-height: 76px;
     }
     .sniper-row:hover { background: var(--card-hover); }
-    .ico {
-      width: 42px; height: 42px; border-radius: 12px; flex: 0 0 42px;
-      display: grid; place-items: center;
-    }
+    .ico { width: 42px; height: 42px; border-radius: 12px; flex: 0 0 42px; display: grid; place-items: center; }
     .ico svg { width: 22px; height: 22px; }
     .ico.orange { background: #2a1608; color: var(--orange); }
     .ico.blue { background: #0d1b38; color: var(--blue); }
@@ -121,31 +129,21 @@
     .ico.magenta { background: #2a0f2c; color: var(--magenta); }
     .ico.teal { background: #062624; color: var(--teal); }
     .meta { flex: 1; min-width: 0; }
-    .meta h3 { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+    .meta h3 { font-size: 15px; font-weight: 650; }
     .meta p { font-size: 13px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .add {
-      flex: 0 0 auto;
-      background: var(--add); color: #fff; border: 0;
-      border-radius: 12px; height: 38px; padding: 0 16px;
-      font-weight: 650; font-size: 14px; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 6px;
+      flex: 0 0 auto; background: var(--add); color: #fff; border: 0; border-radius: 12px; height: 38px; padding: 0 16px;
+      font-weight: 650; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
     }
     .add:hover { background: var(--add-hover); }
     .add svg { width: 14px; height: 14px; }
-
     .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-    @media (max-width: 600px) { .stats { grid-template-columns: repeat(2, 1fr); } }
-    .stat {
-      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
-    }
+    @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
     .stat .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     .stat .v { font-size: 18px; font-weight: 700; margin-top: 4px; }
-
-    .feed { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow: auto; }
-    .item {
-      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
-      font-size: 12.5px;
-    }
+    .feed { display: flex; flex-direction: column; gap: 8px; max-height: 640px; overflow: auto; }
+    .item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; }
     .item .row { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); margin-bottom: 4px; }
     .item .txt { color: var(--text); word-break: break-word; }
     .tag {
@@ -155,14 +153,11 @@
     .tag.ok { color: var(--green); background: rgba(61,214,140,.12); }
     .tag.fail { color: var(--red); background: rgba(255,93,108,.12); }
     .tag.skip { color: var(--yellow); background: rgba(245,193,74,.12); }
-    .tag.paper { color: #93c5fd; background: rgba(59,130,246,.12); }
     .tag.sent { color: #f5c14a; background: rgba(245,193,74,.14); }
     .tag.quote { color: #93c5fd; background: rgba(59,130,246,.12); }
-
     .task {
-      display: flex; align-items: center; gap: 10px;
-      padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
-      margin-bottom: 8px;
+      display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line);
+      border-radius: 12px; background: var(--card); margin-bottom: 8px;
     }
     .task .grow { flex: 1; min-width: 0; }
     .task h4 { font-size: 13px; }
@@ -173,62 +168,51 @@
     }
     .icon-btn:hover { color: var(--text); border-color: #3a3d4a; }
     .icon-btn.danger:hover { color: var(--red); border-color: var(--red); }
-
     .ghost {
       background: transparent; color: var(--text); border: 1px solid var(--line-2);
       border-radius: 12px; height: 38px; padding: 0 14px; cursor: pointer; font-weight: 600; font-size: 13px;
     }
     .ghost:hover { background: #161822; }
-
+    table.board { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.board th { text-align: left; color: var(--muted); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--line); }
+    table.board td { padding: 10px 8px; border-bottom: 1px solid var(--line); }
     .overlay {
       position: fixed; inset: 0; background: rgba(0,0,0,.62); z-index: 40;
-      display: none; align-items: flex-start; justify-content: center; padding: 48px 16px 24px;
-      overflow: auto;
+      display: none; align-items: flex-start; justify-content: center; padding: 48px 16px 24px; overflow: auto;
     }
     .overlay.open { display: flex; }
     .modal {
-      width: min(560px, 100%);
-      background: #12131a;
-      border: 1px solid var(--line-2);
-      border-radius: 18px;
-      padding: 18px;
+      width: min(560px, 100%); background: #12131a; border: 1px solid var(--line-2); border-radius: 18px; padding: 18px;
       box-shadow: 0 30px 80px rgba(0,0,0,.5);
     }
     .modal h3 { font-size: 16px; margin-bottom: 4px; }
     .modal .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
     label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
     input, select, textarea {
-      width: 100%; background: #0c0d12; color: var(--text);
-      border: 1px solid var(--line-2); border-radius: 10px;
-      padding: 10px 12px; font-size: 13px; outline: none;
+      width: 100%; background: #0c0d12; color: var(--text); border: 1px solid var(--line-2);
+      border-radius: 10px; padding: 10px 12px; font-size: 13px; outline: none;
     }
     input:focus, textarea:focus, select:focus { border-color: #6d7cff88; }
     textarea { min-height: 72px; resize: vertical; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .checks { display: flex; flex-wrap: wrap; gap: 6px; }
     .checks label {
-      margin: 0; display: flex; align-items: center; gap: 6px;
-      background: #0c0d12; border: 1px solid var(--line); border-radius: 8px;
-      padding: 6px 8px; color: var(--text); font-size: 12px; cursor: pointer;
+      margin: 0; display: flex; align-items: center; gap: 6px; background: #0c0d12; border: 1px solid var(--line);
+      border-radius: 8px; padding: 6px 8px; color: var(--text); font-size: 12px; cursor: pointer;
     }
     .checks input { width: auto; }
     .toggle {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px;
+      display: flex; align-items: center; justify-content: space-between; padding: 10px 0;
+      border-bottom: 1px solid var(--line); font-size: 13px;
     }
     .toggle:last-child { border-bottom: 0; }
     .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
     .empty { color: var(--faint); font-size: 13px; padding: 12px; }
-
     .pos { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .pos button { height: 30px; border-radius: 8px; }
-
-    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-    .tabs button {
-      background: transparent; border: 0; color: var(--muted); cursor: pointer;
-      padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
-    }
-    .tabs button.on { background: #1a1c26; color: var(--text); }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 960px) { .two { grid-template-columns: 1fr; } }
+    .thesis { font-size: 13px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .thesis .who { color: var(--muted); font-size: 12px; }
   </style>
 </head>
 <body>
@@ -237,8 +221,12 @@
       <div class="mark">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="white" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="white"/></svg>
       </div>
-      Auto Sniper
-      <small>Solana · 24/7</small>
+      Broccoli
+      <small>Solana social sniper</small>
+    </div>
+    <div class="search">
+      <input id="searchBox" placeholder="Search ticker or mint…" autocomplete="off" />
+      <div class="search-results" id="searchResults"></div>
     </div>
     <div class="top-right">
       <span class="pill" id="modePill"><span class="dot"></span><b id="modeLabel">PAPER</b></span>
@@ -249,29 +237,97 @@
     </div>
   </header>
 
+  <nav class="nav">
+    <button class="on" data-view="discover">Discover</button>
+    <button data-view="chart">Chart</button>
+    <button data-view="snipers">Snipers</button>
+    <button data-view="feed">Feed</button>
+    <button data-view="board">Leaderboard</button>
+    <button data-view="positions">Positions</button>
+  </nav>
+
   <main class="wrap">
-    <section>
+    <div class="stats" id="stats"></div>
+
+    <section class="view on" id="view-discover">
       <div class="panel">
-        <h2>Add sniper</h2>
-        <div class="sniper-list" id="typeList"></div>
+        <h2>Trending on Solana</h2>
+        <div class="grid-tokens" id="trending"></div>
       </div>
       <div class="panel" style="margin-top:16px">
-        <h2>Active tasks</h2>
-        <div id="taskList"></div>
+        <h2>Watchlist</h2>
+        <div class="grid-tokens" id="watchlist"></div>
       </div>
     </section>
 
-    <section>
-      <div class="stats" id="stats"></div>
+    <section class="view" id="view-chart">
       <div class="panel">
-        <div class="tabs">
-          <button class="on" data-tab="feed">Live feed</button>
-          <button data-tab="trades">Executions</button>
-          <button data-tab="pos">Positions</button>
+        <div class="chart-head">
+          <div class="chart-meta">
+            <h1 id="chartTitle">Select a token</h1>
+            <p id="chartSub">Search a mint or pick something from Discover.</p>
+          </div>
+          <div class="chart-actions">
+            <button class="add" id="quickBuy">Quick buy</button>
+            <button class="ghost" id="watchBtn">Watch</button>
+          </div>
         </div>
+        <canvas class="ohlcv" id="ohlcv"></canvas>
+        <iframe class="embed" id="dexEmbed" title="Dexscreener chart" style="display:none"></iframe>
+        <div class="two" style="margin-top:14px">
+          <div>
+            <h2 style="font-size:13px;color:var(--muted);margin-bottom:8px">THESES</h2>
+            <form id="thesisForm">
+              <textarea name="text" placeholder="Why are you in this trade?"></textarea>
+              <div class="actions"><button class="add" type="submit">Post thesis</button></div>
+            </form>
+            <div id="theses"></div>
+          </div>
+          <div>
+            <h2 style="font-size:13px;color:var(--muted);margin-bottom:8px">YOUR MARKERS</h2>
+            <div id="markers" class="feed" style="max-height:280px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-snipers">
+      <div class="two">
+        <div class="panel">
+          <h2>Add sniper</h2>
+          <div class="sniper-list" id="typeList"></div>
+        </div>
+        <div class="panel">
+          <h2>Active tasks</h2>
+          <div id="taskList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-feed">
+      <div class="panel">
+        <h2>Live feed</h2>
         <div id="feed" class="feed"></div>
-        <div id="trades" class="feed" style="display:none"></div>
-        <div id="pos" class="feed" style="display:none"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-board">
+      <div class="panel">
+        <h2>Traders you track</h2>
+        <div id="board"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-positions">
+      <div class="two">
+        <div class="panel">
+          <h2>Open positions</h2>
+          <div id="pos" class="feed"></div>
+        </div>
+        <div class="panel">
+          <h2>Executions</h2>
+          <div id="trades" class="feed"></div>
+        </div>
       </div>
     </section>
   </main>
@@ -285,7 +341,6 @@
       <input name="name" placeholder="Optional label" />
       <label>X accounts to watch</label>
       <input name="accounts" placeholder="@ansem, @elonmusk" required />
-
       <div data-show="keyword">
         <label>Keywords (comma separated, case insensitive)</label>
         <input name="keywords" placeholder="launch, ca, sending" />
@@ -311,60 +366,29 @@
         <label>Fixed mint (optional — skip CA extract)</label>
         <input name="mint" placeholder="Token mint to buy" />
       </div>
-
       <div data-show="activity">
         <label>Activity types</label>
         <div class="checks" id="actChecks"></div>
       </div>
-
       <div class="grid2">
-        <div>
-          <label>Buy amount (SOL)</label>
-          <input name="buySol" type="number" step="0.001" min="0" />
-        </div>
-        <div>
-          <label>Slippage (bps)</label>
-          <input name="slippageBps" type="number" step="50" min="0" />
-        </div>
-        <div>
-          <label>Priority fee (SOL)</label>
-          <input name="priorityFeeSol" type="number" step="0.0001" min="0" />
-        </div>
-        <div>
-          <label>Jito tip (SOL)</label>
-          <input name="jitoTipSol" type="number" step="0.0001" min="0" />
-        </div>
+        <div><label>Buy amount (SOL)</label><input name="buySol" type="number" step="0.001" min="0" /></div>
+        <div><label>Slippage (bps)</label><input name="slippageBps" type="number" step="50" min="0" /></div>
+        <div><label>Priority fee (SOL)</label><input name="priorityFeeSol" type="number" step="0.0001" min="0" /></div>
+        <div><label>Jito tip (SOL)</label><input name="jitoTipSol" type="number" step="0.0001" min="0" /></div>
       </div>
       <div class="grid2">
-        <div>
-          <label>Take profit %</label>
-          <input name="tpPct" type="number" step="1" min="0" placeholder="0 = off" />
-        </div>
-        <div>
-          <label>Stop loss %</label>
-          <input name="slPct" type="number" step="1" min="0" placeholder="0 = off" />
-        </div>
-        <div>
-          <label>Timeout (sec)</label>
-          <input name="timeoutSec" type="number" step="1" min="0" placeholder="0 = off" />
-        </div>
+        <div><label>Take profit %</label><input name="tpPct" type="number" step="1" min="0" placeholder="0 = off" /></div>
+        <div><label>Stop loss %</label><input name="slPct" type="number" step="1" min="0" placeholder="0 = off" /></div>
+        <div><label>Timeout (sec)</label><input name="timeoutSec" type="number" step="1" min="0" placeholder="0 = off" /></div>
       </div>
       <div class="grid2">
-        <div>
-          <label>Min liquidity USD</label>
-          <input name="minLiqUsd" type="number" step="1" min="0" />
-        </div>
-        <div>
-          <label>Max market cap USD</label>
-          <input name="maxMcUsd" type="number" step="1" min="0" />
-        </div>
+        <div><label>Min liquidity USD</label><input name="minLiqUsd" type="number" step="1" min="0" /></div>
+        <div><label>Max market cap USD</label><input name="maxMcUsd" type="number" step="1" min="0" /></div>
       </div>
       <label>Blacklist keywords</label>
       <input name="blacklistKeywords" placeholder="scam, fake" />
-
       <div class="toggle"><span>Buy same CA only once</span><input type="checkbox" name="buySameOnce" checked /></div>
       <div class="toggle"><span>Disable after success</span><input type="checkbox" name="disableAfterSuccess" /></div>
-
       <div class="actions">
         <button type="button" class="ghost" id="cancelBtn">Cancel</button>
         <button type="submit" class="add">Save sniper</button>
@@ -375,7 +399,7 @@
   <div class="overlay" id="settingsOverlay">
     <form class="modal" id="settingsForm">
       <h3>Settings</h3>
-      <p class="sub">Defaults for new snipers and engine-wide fees. Live vs paper is an env var (`TRADING_MODE`).</p>
+      <p class="sub">Defaults for new snipers and engine-wide fees. Live vs paper is the TRADING_MODE env var.</p>
       <div class="grid2">
         <div><label>Default buy SOL</label><input name="buySol" type="number" step="0.001" /></div>
         <div><label>Default slippage bps</label><input name="slippageBps" type="number" step="50" /></div>
