@@ -220,6 +220,7 @@ export function createEngine({ store, twitter, keypair, broadcast }) {
 
       if (result.status === "paper-quoted") {
         if (sniper.buySameOnce !== false) store.markSeen(sniper.id, mint);
+        const spent = Number(result.solIn ?? buySol);
         const trade = store.addTrade({
           side: "buy",
           status: "paper-quoted",
@@ -227,7 +228,7 @@ export function createEngine({ store, twitter, keypair, broadcast }) {
           sniperId: sniper.id,
           sniperType: sniper.type,
           username: event?.username,
-          solIn: buySol,
+          solIn: spent,
           tokensOut: result.tokensOut,
           route: result.route,
           estimate: result.estimate || false,
@@ -238,20 +239,21 @@ export function createEngine({ store, twitter, keypair, broadcast }) {
         store.upsertPosition({
           mint,
           symbol: gate.dex?.symbol || mint.slice(0, 6),
-          solIn: buySol,
+          solIn: spent,
           tokensOut: result.tokensOut,
           sniperId: sniper.id,
           tpPct: sniper.tpPct || 0,
           slPct: sniper.slPct || 0,
           timeoutSec: sniper.timeoutSec || 0,
           status: "paper-quoted",
-          costSol: buySol,
+          costSol: spent,
           curveOn: Boolean(result.curve?.onCurve),
         });
         emit("trade", trade);
         return trade;
       }
 
+      const spent = Number(result.solIn ?? buySol);
       const trade = store.addTrade({
         side: "buy",
         status: "submitted",
@@ -259,7 +261,7 @@ export function createEngine({ store, twitter, keypair, broadcast }) {
         sniperId: sniper.id,
         sniperType: sniper.type,
         username: event?.username,
-        solIn: buySol,
+        solIn: spent,
         tokensOut: result.tokensOut,
         signature: result.signature,
         route: result.route,
@@ -269,7 +271,7 @@ export function createEngine({ store, twitter, keypair, broadcast }) {
       });
       emit("trade", trade);
       keepInflight = true;
-      finalizeFill({ trade, result, sniper, event, mint, buySol, settings }).catch((err) => {
+      finalizeFill({ trade, result, sniper, event, mint, buySol: spent, settings }).catch((err) => {
         console.warn("[confirm]", mint, err.message);
         inflight.delete(key);
       });

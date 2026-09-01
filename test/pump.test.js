@@ -117,14 +117,19 @@ test("sell ix 17 accounts 24-byte data (IDL 14 + userVol + curve-v2 + buyback)",
   assert.equal(ix.dataLen, 24);
 });
 
-test("quoteSolOut is zero when tokens drain the curve", () => {
+test("quoteSolOut is a sell quote (less than the SOL spent to buy), not the buy inverse", () => {
   const curve = {
     complete: false,
-    virtualTokenReserves: 1000n,
+    virtualTokenReserves: 1_073_000_000_000_000n,
     virtualSolReserves: 30_000_000_000n,
   };
-  assert.equal(quoteSolOut(curve, 1000n), 0n);
-  assert.equal(quoteSolOut(curve, 10n) > 0n, true);
+  const spend = 1_000_000_000n;
+  const tokens = quoteTokensOut(curve, spend);
+  const solBack = quoteSolOut(curve, tokens);
+  assert.equal(tokens > 0n, true);
+  assert.equal(solBack > 0n, true);
+  assert.equal(solBack < spend, true);
+  assert.equal(quoteSolOut(curve, 0n), 0n);
 });
 
 test("isWeakRpc flags public mainnet endpoints", () => {

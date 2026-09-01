@@ -66,9 +66,21 @@ export function createStore(dataDir) {
   }
 
   function bumpDaily(sol) {
+    const n = Number(sol || 0);
+    if (!n) return;
     const day = new Date().toISOString().slice(0, 10);
     if (state.daily.day !== day) state.daily = { day, spentSol: 0 };
-    state.daily.spentSol += sol;
+    state.daily.spentSol = Math.max(0, state.daily.spentSol + n);
+  }
+
+  function dailyDelta(prevStatus, nextStatus, side, sol) {
+    if (side !== "buy") return 0;
+    const s = Number(sol || 0);
+    if (!Number.isFinite(s) || s === 0) return 0;
+    if (nextStatus === "submitted" && prevStatus !== "submitted") return s;
+    if ((nextStatus === "failed" || nextStatus === "dropped") && prevStatus === "submitted") return -s;
+    if (nextStatus === "filled" && prevStatus !== "submitted" && prevStatus !== "filled") return s;
+    return 0;
   }
 
   return {
@@ -187,13 +199,13 @@ export function createStore(dataDir) {
       if (state.trades.length > MAX_TRADES) state.trades.length = MAX_TRADES;
       if (trade.side === "buy" && trade.status === "filled") {
         state.stats.buys += 1;
-        bumpDaily(Number(trade.solIn || 0));
       } else if (trade.side === "sell" && trade.status === "filled") {
         state.stats.sold += 1;
       } else if (trade.status === "paper-quoted") {
         state.stats.paperQuotes = (state.stats.paperQuotes || 0) + 1;
       }
       if (trade.status === "failed") state.stats.fails += 1;
+      bumpDaily(dailyDelta(null, row.status, row.side, row.solIn));
       persist();
       return row;
     },
@@ -205,12 +217,12 @@ export function createStore(dataDir) {
       state.trades[i] = next;
       if (prev.status !== "filled" && next.status === "filled" && next.side === "buy") {
         state.stats.buys += 1;
-        bumpDaily(Number(next.solIn || 0));
       }
       if (prev.status !== "filled" && next.status === "filled" && next.side === "sell") {
         state.stats.sold += 1;
       }
       if (next.status === "failed" && prev.status !== "failed") state.stats.fails += 1;
+      bumpDaily(dailyDelta(prev.status, next.status, next.side, next.solIn));
       persist();
       return next;
     },

@@ -135,9 +135,13 @@ export function quoteTokensOut(curve, spendableLamports, feeBps = 130) {
 export function quoteSolOut(curve, tokens, feeBps = 130) {
   if (!curve || curve.complete || !tokens) return 0n;
   const t = BigInt(tokens);
-  if (t === 0n || t >= curve.virtualTokenReserves) return 0n;
-  const net = (t * curve.virtualSolReserves) / (curve.virtualTokenReserves - t) + 1n;
-  return (net * (10000n + BigInt(feeBps))) / 10000n;
+  if (t <= 0n) return 0n;
+  const vt = curve.virtualTokenReserves;
+  const vs = curve.virtualSolReserves;
+  if (vs === 0n) return 0n;
+  // Sell into the curve (tokens in, SOL out), then take protocol fee from proceeds.
+  const gross = (t * vs) / (vt + t);
+  return (gross * 10000n) / (10000n + BigInt(feeBps));
 }
 
 export function minTokensOut(tokens, slippageBps) {

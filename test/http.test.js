@@ -84,6 +84,56 @@ test("ADMIN_TOKEN leaves /app.js public and protects /api", async () => {
   }
 });
 
+test("live without PRIVATE_KEY exits even if public RPC is allowed", async () => {
+  const port = 19600 + Math.floor(Math.random() * 200);
+  const dataDir = mkdtempSync(join(tmpdir(), "broccoli-http-"));
+  const srv = startServer({
+    PORT: String(port),
+    DATA_DIR: dataDir,
+    TRADING_MODE: "live",
+    ALLOW_PUBLIC_RPC: "1",
+    PRIVATE_KEY: "",
+  });
+  try {
+    const code = await new Promise((resolve) => {
+      const t = setTimeout(() => resolve("timeout"), 5000);
+      srv.child.on("exit", (c) => {
+        clearTimeout(t);
+        resolve(c);
+      });
+    });
+    assert.equal(code, 1);
+    const log = srv.logs.join("");
+    assert.match(log, /PRIVATE_KEY/);
+  } finally {
+    await srv.stop();
+  }
+});
+
+test("live + public RPC exits before listen", async () => {
+  const port = 19800 + Math.floor(Math.random() * 200);
+  const dataDir = mkdtempSync(join(tmpdir(), "broccoli-http-"));
+  const srv = startServer({
+    PORT: String(port),
+    DATA_DIR: dataDir,
+    TRADING_MODE: "live",
+    RPC_URL: "https://api.mainnet-beta.solana.com",
+  });
+  try {
+    const code = await new Promise((resolve) => {
+      const t = setTimeout(() => resolve("timeout"), 5000);
+      srv.child.on("exit", (c) => {
+        clearTimeout(t);
+        resolve(c);
+      });
+    });
+    assert.equal(code, 1);
+    assert.match(srv.logs.join(""), /public RPC/i);
+  } finally {
+    await srv.stop();
+  }
+});
+
 test("paper simulate lands a quote, not a fake fill", async () => {
   const port = 19400 + Math.floor(Math.random() * 400);
   const dataDir = mkdtempSync(join(tmpdir(), "broccoli-http-"));

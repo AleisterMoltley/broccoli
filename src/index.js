@@ -30,6 +30,10 @@ try {
     process.exit(1);
   }
 }
+if (config.tradingMode === "live" && !keypair) {
+  console.error("[wallet] live mode requires PRIVATE_KEY — refusing to start");
+  process.exit(1);
+}
 
 const clients = new Set();
 function broadcast(msg) {

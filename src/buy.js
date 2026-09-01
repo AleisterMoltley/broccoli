@@ -171,7 +171,8 @@ async function simPick(candidates) {
       ranked.push({ ...c, simOk: false, hardFail: true, simErr: err.message });
     }
   }
-  const order = ["pump-local-buy", "pump-local-exact", "pump-local-sell", "pumpportal", "jupiter"];
+  // Exact-SOL-in first: classic `buy` sizes tokens from a stale quote and underfills/fails more often.
+  const order = ["pump-local-exact", "pump-local-buy", "pump-local-sell", "pumpportal", "jupiter"];
   for (const name of order) {
     const hit = ranked.find((c) => c.route === name && c.simOk && c.raw);
     if (hit) return { winner: hit, ranked };
@@ -395,7 +396,7 @@ export async function executeBuy({
     route: winner.route,
     signature: sent.signature,
     via: sent.via,
-    solIn: solAmount,
+    solIn: paySol,
     tokensOut: winner.tokensOut || null,
     priceImpactPct: winner.priceImpactPct,
     curve: info.curve,
