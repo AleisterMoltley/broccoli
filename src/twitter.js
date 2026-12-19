@@ -50,14 +50,28 @@ export function mapTweet(t, username) {
   };
 }
 
-async function fetchTwitterApiIo(username, apiKey) {
-  const url = `https://api.twitterapi.io/twitter/user/last_tweets?userName=${encodeURIComponent(username)}&includeReplies=true`;
+function selectProvider(config) {
+  if (config.twitterProvider === "blipbird") return config.blipbirdApiKey ? "blipbird" : "ingest-only";
+  if (config.twitterProvider && config.twitterProvider !== "auto") return "ingest-only";
+  if (config.twitterapiIoKey) return "twitterapi.io";
+  return config.twitterBearer ? "twitter-v2" : "ingest-only";
+}
+
+async function fetchTimeline(username, provider, config) {
+  const useBlipbird = provider === "blipbird";
+  const base = useBlipbird ? "https://api.blipbird.com" : "https://api.twitterapi.io";
+  const apiKey = useBlipbird ? config.blipbirdApiKey : config.twitterapiIoKey;
+  const url = `${base}/twitter/user/last_tweets?userName=${encodeURIComponent(username)}&includeReplies=true`;
   const res = await fetch(url, {
     headers: { "X-API-Key": apiKey },
+    redirect: "error",
     signal: AbortSignal.timeout(12_000),
   });
-  if (!res.ok) throw new Error(`twitterapi.io ${res.status}`);
+  if (!res.ok) throw new Error(`${provider} ${res.status}`);
   const json = await res.json();
+  if (useBlipbird && (json.status === "error" || !Array.isArray(json.data?.tweets))) {
+    throw new Error("Invalid Blipbird timeline");
+  }
   const tweets = json.tweets || json.data?.tweets || json.data || [];
   return tweets.map((t) => mapTweet(t, username));
 }
@@ -115,6 +129,7 @@ async function fetchTwitterV2(username, bearer) {
 }
 
 export function createTwitterPoller({ config, onTweets }) {
+  const provider = selectProvider(config);
   const seen = new Map();
   const warmed = new Set();
   let timer = null;
@@ -123,14 +138,14 @@ export function createTwitterPoller({ config, onTweets }) {
   const stats = { polls: 0, tweets: 0, errors: 0, warmed: 0 };
 
   async function pollHandle(handle) {
-    if (config.twitterapiIoKey) return fetchTwitterApiIo(handle, config.twitterapiIoKey);
-    if (config.twitterBearer) return fetchTwitterV2(handle, config.twitterBearer);
+    if (provider === "twitter-v2") return fetchTwitterV2(handle, config.twitterBearer);
+    if (provider !== "ingest-only") return fetchTimeline(handle, provider, config);
     return [];
   }
 
   async function tick(handles) {
     if (!handles.length) return;
-    if (!config.twitterapiIoKey && !config.twitterBearer) return;
+    if (provider === "ingest-only") return;
     stats.polls += 1;
     for (const handle of handles) {
       try {
@@ -168,8 +183,9 @@ export function createTwitterPoller({ config, onTweets }) {
   return {
     stats,
     lastError,
+    provider,
     hasProvider() {
-      return Boolean(config.twitterapiIoKey || config.twitterBearer);
+      return provider !== "ingest-only";
     },
     start(getHandles) {
       if (running) return;
