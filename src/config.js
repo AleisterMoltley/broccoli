@@ -45,6 +45,8 @@ export const config = {
   jupiterApiKey: process.env.JUPITER_API_KEY || "",
   jupiterQuoteUrl: process.env.JUPITER_QUOTE_URL || "https://lite-api.jup.ag/swap/v1/quote",
   jupiterSwapUrl: process.env.JUPITER_SWAP_URL || "https://lite-api.jup.ag/swap/v1/swap",
+  twitterProvider: process.env.TWITTER_PROVIDER?.trim() || "auto",
+  blipbirdApiKey: process.env.BLIPBIRD_API_KEY?.trim() || "",
   twitterapiIoKey: process.env.TWITTERAPI_IO_KEY || "",
   twitterBearer: process.env.TWITTER_BEARER_TOKEN || "",
   pollMs: Math.max(400, num("POLL_MS", 800)),

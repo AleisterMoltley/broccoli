@@ -121,7 +121,7 @@ app.get("/api/state", async (_req, res) => {
       positions: store.listPositions(),
       stats: store.stats(),
       twitter: {
-        provider: twitter.hasProvider() ? (config.twitterapiIoKey ? "twitterapi.io" : "twitter-v2") : "ingest-only",
+        provider: twitter.provider,
         error: twitter.lastError.value,
         stats: twitter.stats,
         watching: engine.watched(),

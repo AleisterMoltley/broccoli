@@ -71,7 +71,13 @@ RPC_URL=https://mainnet.helius-rpc.com/?api-key=...
 # or
 HELIUS_API_KEY=
 
-# X feed (one of these). Without a key you still have ingest + demo signal.
+# X feed. Auto keeps the existing order (legacy key, then official bearer).
+# TwitterAPI.io has shut down. Remove the old key to use an official bearer.
+# For paid timeline polling set TWITTER_PROVIDER=blipbird and BLIPBIRD_API_KEY.
+# Check POLL_MS in paper mode first. Each poll can bill a full page per handle,
+# including previously seen posts. Missing selected key leaves ingest available.
+TWITTER_PROVIDER=auto
+BLIPBIRD_API_KEY=
 TWITTERAPI_IO_KEY=
 TWITTER_BEARER_TOKEN=
 POLL_MS=2500
